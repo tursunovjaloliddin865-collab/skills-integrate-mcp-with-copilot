@@ -5,7 +5,8 @@ A super simple FastAPI application that allows students to view and sign up for 
 ## Features
 
 - View all available extracurricular activities
-- Sign up for activities
+- Sign up or unregister students while authenticated as a teacher
+- Teacher login with credentials stored as salted password hashes
 
 ## Getting Started
 
@@ -25,12 +26,25 @@ A super simple FastAPI application that allows students to view and sign up for 
    - API documentation: http://localhost:8000/docs
    - Alternative documentation: http://localhost:8000/redoc
 
+## Demo Teacher Login
+
+The repository includes a demo-only account for this exercise:
+
+- Username: `teacher`
+- Password: `admin-demo`
+
+Replace `src/teachers.json` for a real deployment and never use this demo credential outside the exercise. Generate each password hash with PBKDF2-SHA256 and 200,000 iterations.
+
 ## API Endpoints
 
 | Method | Endpoint                                                          | Description                                                         |
 | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
 | GET    | `/activities`                                                     | Get all activities with their details and current participant count |
-| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up for an activity                                             |
+| POST   | `/login`                                                          | Log in as a teacher                                                 |
+| POST   | `/logout`                                                         | End the teacher session                                             |
+| GET    | `/session`                                                        | Check the current teacher session                                   |
+| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Register a student (teacher login required)                         |
+| DELETE | `/activities/{activity_name}/unregister?email=student@mergington.edu` | Unregister a student (teacher login required)                  |
 
 ## Data Model
 
