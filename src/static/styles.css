@@ -28,6 +28,36 @@ header h1 {
   margin-bottom: 10px;
 }
 
+.header-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 0 20px;
+  gap: 20px;
+}
+
+.account-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#account-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 0;
+  background-color: white;
+  color: #1a237e;
+  font-size: 20px;
+}
+
+#logout-btn {
+  background-color: white;
+  color: #1a237e;
+}
+
 main {
   display: flex;
   flex-wrap: wrap;
@@ -190,6 +220,40 @@ button:hover {
 
 .hidden {
   display: none;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.5);
+  padding: 20px;
+}
+
+.modal:not(.hidden) {
+  display: flex;
+}
+
+.modal-content {
+  width: 100%;
+  max-width: 400px;
+  position: relative;
+  background: white;
+  border-radius: 5px;
+  padding: 24px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.close-btn {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  background: none;
+  color: #333;
+  font-size: 24px;
+  padding: 2px 8px;
 }
 
 footer {

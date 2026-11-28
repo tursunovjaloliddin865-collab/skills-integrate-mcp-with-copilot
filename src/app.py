@@ -5,11 +5,15 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
-from fastapi import FastAPI, HTTPException
+import hashlib
+import secrets
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
 import os
-from pathlib import Path
 
 app = FastAPI(title="Mergington High School API",
               description="API for viewing and signing up for extracurricular activities")
@@ -18,6 +22,51 @@ app = FastAPI(title="Mergington High School API",
 current_dir = Path(__file__).parent
 app.mount("/static", StaticFiles(directory=os.path.join(Path(__file__).parent,
           "static")), name="static")
+
+TEACHER_CREDENTIALS_FILE = Path(__file__).parent / "teachers.json"
+SESSION_COOKIE_NAME = "teacher_session"
+active_sessions = set()
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+def load_teachers():
+    if not TEACHER_CREDENTIALS_FILE.exists():
+        raise RuntimeError("Teacher credentials file is missing")
+
+    import json
+
+    with TEACHER_CREDENTIALS_FILE.open("r", encoding="utf-8") as credentials_file:
+        return json.load(credentials_file)
+
+
+def verify_teacher(username: str, password: str) -> bool:
+    for teacher in load_teachers():
+        if teacher["username"] != username:
+            continue
+
+        password_hash = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            teacher["salt"].encode("utf-8"),
+            200_000,
+        ).hex()
+        return secrets.compare_digest(password_hash, teacher["password_hash"])
+
+    return False
+
+
+def require_teacher(request: Request) -> str:
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if token not in active_sessions:
+        raise HTTPException(
+            status_code=401,
+            detail="Teacher login required",
+        )
+    return token
 
 # In-memory activity database
 activities = {
@@ -88,9 +137,46 @@ def get_activities():
     return activities
 
 
+@app.post("/login")
+def login(credentials: LoginRequest, response: Response):
+    if not verify_teacher(credentials.username, credentials.password):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+
+    token = secrets.token_urlsafe(32)
+    active_sessions.add(token)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+    )
+    return {"message": "Logged in as teacher"}
+
+
+@app.post("/logout")
+def logout(request: Request, response: Response):
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if token:
+        active_sessions.discard(token)
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        httponly=True,
+        samesite="lax",
+    )
+    return {"message": "Logged out"}
+
+
+@app.get("/session")
+def get_session(request: Request):
+    require_teacher(request)
+    return {"authenticated": True, "role": "teacher"}
+
+
 @app.post("/activities/{activity_name}/signup")
-def signup_for_activity(activity_name: str, email: str):
+def signup_for_activity(activity_name: str, email: str, request: Request):
     """Sign up a student for an activity"""
+    require_teacher(request)
+
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
@@ -111,8 +197,10 @@ def signup_for_activity(activity_name: str, email: str):
 
 
 @app.delete("/activities/{activity_name}/unregister")
-def unregister_from_activity(activity_name: str, email: str):
+def unregister_from_activity(activity_name: str, email: str, request: Request):
     """Unregister a student from an activity"""
+    require_teacher(request)
+
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
